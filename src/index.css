@@ -289,14 +289,6 @@ button:disabled {
 .primary-button:hover:not(:disabled) {
   background: #966145;
 }
-.remove-button {
-  border: 0;
-  background: none;
-  color: #a57761;
-  font-size: 11px;
-  text-decoration: underline;
-  margin-top: 12px;
-}
 .privacy-note {
   font-size: 10px;
   line-height: 1.6;
@@ -393,12 +385,6 @@ footer span {
   color: #fff;
   font-size: 10px;
   font-weight: 700;
-}
-.thumbnails {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 7px;
-  margin: -8px 0 18px;
 }
 .thumbnail {
   aspect-ratio: 1;
@@ -531,7 +517,6 @@ footer span {
   box-shadow: 0 1px 4px #4b433329;
 }
 .slot-remove:hover:not(:disabled) { background: #f5e9e1; }
-.future-note { margin: 12px 0 0; color: #8e8275; font-size: 11px; line-height: 1.5; }
 
 .photo-display {
   display: grid;
