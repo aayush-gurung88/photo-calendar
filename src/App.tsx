@@ -16,7 +16,7 @@ import { migrateLegacyPhotos } from "./lib/migration";
 import { readPhotos, readPlans, updatePhoto, updatePlan } from "./lib/storage";
 import type { Photo, Photos, Plans } from "./lib/storage";
 
-const MAX_PHOTOS = 5;
+const MAX_PHOTOS = 1;
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dateKey = (date: Date) => format(date, "yyyy-MM-dd");
 const photoIds = new WeakMap<Blob, number>();
@@ -199,7 +199,7 @@ function App() {
         messages.push(
           overLimit +
             (overLimit === 1 ? " photo was" : " photos were") +
-            " not added; the limit is 5 per day.",
+            " not added; the limit is 1 photo per day.",
         );
       if (messages.length)
         setNotice({ key: selectedKey, text: messages.join(" ") });
@@ -475,84 +475,86 @@ function App() {
                   aria-label="Photos for selected day"
                 >
                   <AnimatePresence initial={false} mode="popLayout">
-                    {Array.from({ length: MAX_PHOTOS }, (_, index) => {
-                      const photo = dayPhotos[index];
-                      if (photo)
-                        return (
-                          <motion.div
-                            className="photo-slot"
-                            key={
-                              photoKey(photo) +
-                              ":" +
-                              dayPhotos
-                                .slice(0, index)
-                                .filter((item) => item === photo).length
-                            }
-                            layout={!reduceMotion}
-                            initial={{
-                              opacity: 0,
-                              scale: reduceMotion ? 1 : 0.96,
-                              y: reduceMotion ? 0 : 4,
-                            }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{
-                              opacity: 0,
-                              scale: reduceMotion ? 1 : 0.96,
-                              pointerEvents: "none",
-                            }}
-                            transition={{ duration: motionDuration }}
-                          >
-                            <button
-                              className={
-                                "thumbnail " +
-                                (shownIndex === index ? "active" : "")
+                    {Array.from(
+                      { length: Math.max(MAX_PHOTOS, dayPhotos.length) },
+                      (_, index) => {
+                        const photo = dayPhotos[index];
+                        if (photo)
+                          return (
+                            <motion.div
+                              className="photo-slot"
+                              key={
+                                photoKey(photo) +
+                                ":" +
+                                dayPhotos
+                                  .slice(0, index)
+                                  .filter((item) => item === photo).length
                               }
-                              aria-label={"Show photo " + (index + 1)}
-                              aria-pressed={shownIndex === index}
-                              onClick={() =>
-                                setShown({ key: selectedKey, index })
-                              }
+                              layout={!reduceMotion}
+                              initial={{
+                                opacity: 0,
+                                scale: reduceMotion ? 1 : 0.96,
+                                y: reduceMotion ? 0 : 4,
+                              }}
+                              animate={{ opacity: 1, scale: 1, y: 0 }}
+                              exit={{
+                                opacity: 0,
+                                scale: reduceMotion ? 1 : 0.96,
+                                pointerEvents: "none",
+                              }}
+                              transition={{ duration: motionDuration }}
                             >
-                              <PhotoImage photo={photo} alt="" />
-                            </button>
+                              <button
+                                className={
+                                  "thumbnail " +
+                                  (shownIndex === index ? "active" : "")
+                                }
+                                aria-label={"Show photo " + (index + 1)}
+                                aria-pressed={shownIndex === index}
+                                onClick={() =>
+                                  setShown({ key: selectedKey, index })
+                                }
+                              >
+                                <PhotoImage photo={photo} alt="" />
+                              </button>
+                              <button
+                                className="slot-remove"
+                                aria-label={"Remove photo " + (index + 1)}
+                                disabled={busy}
+                                onClick={() => void removePhoto(index)}
+                              >
+                                ×
+                              </button>
+                            </motion.div>
+                          );
+                        if (isFuture) return null;
+                        if (index === dayPhotos.length)
+                          return (
                             <button
-                              className="slot-remove"
-                              aria-label={"Remove photo " + (index + 1)}
-                              disabled={busy}
-                              onClick={() => void removePhoto(index)}
+                              key={"empty-" + index}
+                              className="slot-add"
+                              aria-label="Add a photo"
+                              disabled={!canAdd}
+                              onClick={() => inputRef.current?.click()}
                             >
-                              ×
+                              +
                             </button>
-                          </motion.div>
-                        );
-                      if (isFuture) return null;
-                      if (index === dayPhotos.length)
+                          );
                         return (
-                          <button
+                          <span
                             key={"empty-" + index}
-                            className="slot-add"
-                            aria-label="Add a photo"
-                            disabled={!canAdd}
-                            onClick={() => inputRef.current?.click()}
-                          >
-                            +
-                          </button>
+                            className="slot-empty"
+                            aria-hidden="true"
+                          />
                         );
-                      return (
-                        <span
-                          key={"empty-" + index}
-                          className="slot-empty"
-                          aria-hidden="true"
-                        />
-                      );
-                    })}
+                      },
+                    )}
                   </AnimatePresence>
                 </div>
                 <input
                   ref={inputRef}
                   type="file"
                   accept="image/*"
-                  multiple
                   className="file-input"
                   onChange={(event) =>
                     void saveFiles(Array.from(event.target.files ?? []))
@@ -566,11 +568,9 @@ function App() {
                   >
                     {busy
                       ? "Saving…"
-                      : "+  Add photo (" +
-                        dayPhotos.length +
-                        "/" +
-                        MAX_PHOTOS +
-                        ")"}
+                      : dayPhotos.length >= MAX_PHOTOS
+                        ? "Photo added"
+                        : "+ Add photo"}
                   </button>
                 )}
               </>
