@@ -4,7 +4,7 @@ A personal photo calendar for collecting everyday memories and making plans for 
 
 ## Features
 
-- Browse a monthly calendar and add up to five photos to each past or current day.
+- Browse a monthly calendar and add one photo to each past or current day.
 - Select a photo to view it larger, and remove individual photos with confirmation.
 - Write and save a short plan for a future date. Your plan stays visible when the day arrives.
 - Spot days with extra photos or saved plans at a glance.
