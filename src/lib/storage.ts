@@ -4,12 +4,13 @@ export type Plans = Record<string, string>
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('photo-calendar', 2)
-    request.onupgradeneeded = () => {
-      const db = request.result
-      if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos')
-      if (!db.objectStoreNames.contains('plans')) db.createObjectStore('plans')
-    }
+    const request = indexedDB.open('photo-calendar', 3)
+request.onupgradeneeded = () => {
+  const db = request.result
+  if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos')
+  if (!db.objectStoreNames.contains('plans')) db.createObjectStore('plans')
+  if (!db.objectStoreNames.contains('photoNotes')) db.createObjectStore('photoNotes')
+}
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
@@ -100,17 +101,78 @@ export async function readPlans(): Promise<Plans> {
   } finally { db.close() }
 }
 
-export async function updatePlan(key: string, value: string): Promise<void> {
+export async function readPhotoNotes(): Promise<Record<string, string>> {
   const db = await openDatabase()
+
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction('photoNotes', 'readonly')
+      const store = transaction.objectStore('photoNotes')
+      const request = store.openCursor()
+      const notes: Record<string, string> = {}
+
+      request.onsuccess = () => {
+        const entry = request.result
+        if (!entry) return
+
+        if (typeof entry.value === 'string') {
+          notes[String(entry.key)] = entry.value
+        }
+
+        entry.continue()
+      }
+
+      transaction.oncomplete = () => resolve(notes)
+      transaction.onerror = () => reject(transaction.error)
+      transaction.onabort = () => reject(transaction.error)
+    })
+  } finally {
+    db.close()
+  }
+}
+
+export async function savePhotoNote(date: string, note: string): Promise<void> {
+  const db = await openDatabase()
+
   try {
     await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction('plans', 'readwrite')
-      const store = transaction.objectStore('plans')
-      if (value.trim()) store.put(value, key)
-      else store.delete(key)
+      const transaction = db.transaction('photoNotes', 'readwrite')
+      const store = transaction.objectStore('photoNotes')
+
+      if (note.trim()) {
+        store.put(note, date)
+      } else {
+        store.delete(date)
+      }
+
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error)
       transaction.onabort = () => reject(transaction.error)
     })
-  } finally { db.close() }
+  } finally {
+    db.close()
+  }
+}
+
+export async function updatePlan(key: string, value: string): Promise<void> {
+  const db = await openDatabase()
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction('plans', 'readwrite')
+      const store = transaction.objectStore('plans')
+
+      if (value.trim()) {
+        store.put(value, key)
+      } else {
+        store.delete(key)
+      }
+
+      transaction.oncomplete = () => resolve()
+      transaction.onerror = () => reject(transaction.error)
+      transaction.onabort = () => reject(transaction.error)
+    })
+  } finally {
+    db.close()
+  }
 }
