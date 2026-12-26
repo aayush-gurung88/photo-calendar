@@ -13,7 +13,14 @@ import {
 import { PhotoImage } from "./components/PhotoImage";
 import { prepareImage, UndecodableImageError } from "./lib/image";
 import { migrateLegacyPhotos } from "./lib/migration";
-import { readPhotos, readPlans, updatePhoto, updatePlan } from "./lib/storage";
+import {
+  readPhotos,
+  readPlans,
+  readPhotoNotes,
+  savePhotoNote,
+  updatePhoto,
+  updatePlan,
+} from "./lib/storage";
 import type { Photo, Photos, Plans } from "./lib/storage";
 
 const MAX_PHOTOS = 1;
@@ -35,6 +42,14 @@ function App() {
   const [selected, setSelected] = useState(() => new Date());
   const [photos, setPhotos] = useState<Photos>({});
   const [plans, setPlans] = useState<Plans>({});
+  const [photoNotes, setPhotoNotes] = useState<Record<string, string>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [savingNote, setSavingNote] = useState(false);
+  const [noteMessage, setNoteMessage] = useState({
+    key: "",
+    text: "",
+    error: false,
+  });
   const [planDrafts, setPlanDrafts] = useState<Plans>({});
   const [savingPlan, setSavingPlan] = useState(false);
   const [planMessage, setPlanMessage] = useState({
@@ -53,6 +68,8 @@ function App() {
   const dayPhotos = photos[selectedKey] ?? [];
   const plan = plans[selectedKey] ?? "";
   const planDraft = planDrafts[selectedKey] ?? plan;
+  const note = photoNotes[selectedKey] ?? "";
+  const noteDraft = noteDrafts[selectedKey] ?? note;
   const isFuture = isAfter(startOfDay(selected), startOfDay(today));
   const canAdd =
     !isFuture &&
@@ -87,13 +104,15 @@ function App() {
         const saved = await readPhotos();
         const failed = await migrateLegacyPhotos(saved, () => active);
         if (!active) return;
-        const [migrated, savedPlans] = await Promise.all([
+        const [migrated, savedPlans, savedNotes] = await Promise.all([
           readPhotos(),
           readPlans(),
+          readPhotoNotes(),
         ]);
         if (active) {
           setPhotos(migrated);
           setPlans(savedPlans);
+          setPhotoNotes(savedNotes);
           setStorageReady(true);
           if (failed)
             setError(
@@ -149,6 +168,45 @@ function App() {
       });
     } finally {
       setSavingPlan(false);
+    }
+  }
+
+  async function handleSavePhotoNote() {
+    const date = selectedKey;
+    const value = noteDraft.trim() ? noteDraft : "";
+
+    setSavingNote(true);
+    setNoteMessage({ key: date, text: "", error: false });
+
+    try {
+      await savePhotoNote(date, value);
+
+      setPhotoNotes((current) => {
+        const updated = { ...current };
+
+        if (value) {
+          updated[date] = value;
+        } else {
+          delete updated[date];
+        }
+
+        return updated;
+      });
+
+      setNoteDrafts((current) => ({ ...current, [date]: value }));
+      setNoteMessage({
+        key: date,
+        text: value ? "Note saved." : "Note cleared.",
+        error: false,
+      });
+    } catch {
+      setNoteMessage({
+        key: date,
+        text: "Could not save your note. Please try again.",
+        error: true,
+      });
+    } finally {
+      setSavingNote(false);
     }
   }
 
@@ -469,6 +527,60 @@ function App() {
                     </motion.div>
                   </AnimatePresence>
                 </div>
+
+                {dayPhotos.length > 0 && (
+                  <section className="plan-card" aria-label="Photo note">
+                    <label className="plan-label" htmlFor="photo-note">
+                      A NOTE FOR THIS DAY
+                    </label>
+
+                    <textarea
+                      id="photo-note"
+                      value={noteDraft}
+                      maxLength={500}
+                      disabled={!storageReady || savingNote}
+                      placeholder="What would you like to remember?"
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setNoteDrafts((current) => ({
+                          ...current,
+                          [selectedKey]: value,
+                        }));
+                        setNoteMessage({
+                          key: selectedKey,
+                          text: "",
+                          error: false,
+                        });
+                      }}
+                    />
+
+                    <div className="plan-actions">
+                      <span>{noteDraft.length}/500</span>
+                      <button
+                        className="plan-save"
+                        disabled={
+                          !storageReady || savingNote || noteDraft === note
+                        }
+                        onClick={() => void handleSavePhotoNote()}
+                      >
+                        {savingNote ? "Saving…" : "Save note"}
+                      </button>
+                    </div>
+
+                    {noteMessage.key === selectedKey && noteMessage.text && (
+                      <p
+                        className={
+                          noteMessage.error
+                            ? "plan-status plan-error"
+                            : "plan-status"
+                        }
+                        role={noteMessage.error ? "alert" : "status"}
+                      >
+                        {noteMessage.text}
+                      </p>
+                    )}
+                  </section>
+                )}
                 <div
                   className="photo-slots"
                   role="group"
